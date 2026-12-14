@@ -57,38 +57,6 @@ app.post("/api/sensor", async (req, res) => {
     }
 });
 
-app.post("/api/sms", async (req, res) => {
-
-    const message = req.body.message;
-
-    if (typeof message !== "string" || !message.trim()) {
-        return res.status(400).json({
-            message: "Missing or invalid SMS message"
-        });
-    }
-
-    try {
-
-        const sid = await sendSMS(
-            process.env.MY_PHONE_NUMBER,
-            message
-        );
-
-        res.status(200).json({
-            message: "SMS submitted successfully",
-            sid: sid
-        });
-
-    } catch (error) {
-
-        console.error("SMS error:", error);
-
-        res.status(500).json({
-            message: "Failed to send SMS"
-        });
-    }
-});
-
 app.get("/api/readings", async (req, res) => {
     try {
         const readings = await getReadings();
