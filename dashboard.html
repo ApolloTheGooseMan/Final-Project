@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>IoT Sensor Dashboard</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+    <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Environmental Monitoring Dashboard</h1>
+
+    <p id="status">Loading sensor data...</p>
+
+    <div class="charts">
+
+        <div class="card">
+            <h2>Average Temperature</h2>
+            <canvas id="temperatureChart"></canvas>
+        </div>
+
+        <div class="card">
+            <h2>Average Humidity</h2>
+            <canvas id="humidityChart"></canvas>
+        </div>
+
+    </div>
+
+    <div class="card">
+
+        <h2>Sensor History</h2>
+
+        <label for="dataType">Select sensor:</label>
+
+        <select id="dataType">
+            <option value="temperature">Temperature</option>
+            <option value="humidity">Humidity</option>
+        </select>
+
+        <canvas id="historyChart"></canvas>
+
+    </div>
+
+</div>
+
+<script>
+
+    let readings = [];
+    let historyChart;
+
+    // Retrieve averages and create static charts
+    async function loadAverages() {
+
+        const response = await fetch("/api/averages");
+
+        if (!response.ok) {
+            throw new Error("Unable to retrieve averages");
+        }
+
+        const data = await response.json();
+
+        new Chart(document.getElementById("temperatureChart"), {
+            type: "bar",
+            data: {
+                labels: ["Average Temperature"],
+                datasets: [{
+                    label: "Temperature (°C)",
+                    data: [data.avg_temperature],
+                    backgroundColor: "orange"
+                }]
+            }
+        });
+
+        new Chart(document.getElementById("humidityChart"), {
+            type: "bar",
+            data: {
+                labels: ["Average Humidity"],
+                datasets: [{
+                    label: "Humidity (%)",
+                    data: [data.avg_humidity],
+                    backgroundColor: "steelblue"
+                }]
+            }
+        });
+    }
+
+    // Retrieve all sensor readings
+    async function loadReadings() {
+
+        const response = await fetch("/api/readings");
+
+        if (!response.ok) {
+            throw new Error("Unable to retrieve readings");
+        }
+
+        readings = await response.json();
+
+        updateHistoryChart();
+    }
+
+    // Update dynamic chart based on user selection
+    function updateHistoryChart() {
+
+        const selected = document.getElementById("dataType").value;
+
+        const labels = readings.map(row =>
+            new Date(row.recorded_at).toLocaleString()
+        );
+
+        const values = readings.map(row => row[selected]);
+
+        if (historyChart) {
+            historyChart.destroy();
+        }
+
+        historyChart = new Chart(
+            document.getElementById("historyChart"), {
+                type: "line",
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: selected === "temperature"
+                            ? "Temperature (°C)"
+                            : "Humidity (%)",
+                        data: values,
+                        borderColor: selected === "temperature"
+                            ? "orange"
+                            : "steelblue",
+                        pointRadius: 0,
+                        fill: false
+                    }]
+                },
+                options: {
+                    animation: false,
+                    scales: {
+                        x: {
+                            ticks: {
+                                maxTicksLimit: 10
+                            }
+                        }
+                    }
+                }
+            }
+        );
+    }
+
+    document.getElementById("dataType")
+        .addEventListener("change", updateHistoryChart);
+
+    async function initializeDashboard() {
+        try {
+            await loadAverages();
+            await loadReadings();
+
+            document.getElementById("status").textContent =
+                "Total readings: " + readings.length;
+
+        } catch (error) {
+            document.getElementById("status").textContent =
+                error.message;
+        }
+    }
+
+    initializeDashboard();
+
+</script>
+
+</body>
+</html>

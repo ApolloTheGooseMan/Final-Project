@@ -2,8 +2,10 @@
 #include <DHT.h>
 
 // Your Wi-Fi credentials
-char ssid[] = "MadPingF";
-char pass[] = "Kk79agr32!";
+#include "arduino_creds.h"
+
+char ssid[] = SECRET_SSID;
+char pass[] = SECRET_PASS;
 
 
 // --------------------

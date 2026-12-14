@@ -1,19 +1,18 @@
 import express from "express";
-import mysql from "mysql2/promise";
+import { saveReading, getReadings, getAverages } from "./sensorModel.js";
 import "dotenv/config";
 import { sendSMS } from "./twilio.js";
+import path from "path";
+import { fileURLToPath } from "url";
 
 const app = express();
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 app.use(express.json());
 
-const db = mysql.createPool({
-    host: process.env.DB_HOST,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    port: process.env.DB_PORT
-});
+let lastAlert = 0;
+const alertCooldown = 30 * 60 * 1000;
 
 app.post("/api/sensor", async (req, res) => {
 
@@ -31,18 +30,18 @@ app.post("/api/sensor", async (req, res) => {
 
     try {
 
-        const sql = `
-            INSERT INTO sensor_readings
-            (temperature, humidity)
-            VALUES (?, ?)
-        `;
+       const id = await saveReading(temperature, humidity);
 
-        const [result] = await db.execute(sql, [
-            temperature,
-            humidity
-        ]);
+        console.log("Saved to database. ID:", id);
 
-        console.log("Saved to database. ID:", result.insertId);
+        if (temperature < 5 && Date.now() - lastAlert >= alertCooldown) {
+            lastAlert = Date.now();
+
+            sendSMS(
+                process.env.MY_PHONE_NUMBER,
+                `Temperature alert! Current temperature: ${temperature} C`
+            ).catch(error => console.error("SMS error:", error.message));
+}
 
         res.json({
             message: "Sensor data received and saved"
@@ -88,6 +87,32 @@ app.post("/api/sms", async (req, res) => {
             message: "Failed to send SMS"
         });
     }
+});
+
+app.get("/api/readings", async (req, res) => {
+    try {
+        const readings = await getReadings();
+        res.json(readings);
+    } catch (error) {
+        res.status(500).json({ message: "Database error" });
+    }
+});
+
+app.get("/api/averages", async (req, res) => {
+    try {
+        const averages = await getAverages();
+        res.json(averages);
+    } catch (error) {
+        res.status(500).json({ message: "Database error" });
+    }
+});
+
+app.get("/", (req, res) => {
+    res.sendFile(path.join(__dirname, "dashboard.html"));
+});
+
+app.get("/style.css", (req, res) => {
+    res.sendFile(path.join(__dirname, "style.css"));
 });
 
 app.listen(3000, () => {
